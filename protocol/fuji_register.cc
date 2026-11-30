@@ -14,67 +14,50 @@
 
 #include "fuji_register.h"
 
-#include <sys/types.h>
-
 namespace fuji_iot {
+namespace {
 
-const static uint8_t kModeIndex = 0;
-const static uint8_t kModeMask = 0b00001110;
-const static uint8_t kModeOffset = 1;
+constexpr size_t kEnabledIndex = 0;
+constexpr uint8_t kEnabledMask = 0b00000001;
 
-const static uint8_t kFanIndex = 0;
-const static uint8_t kFanMask = 0b01110000;
-const static uint8_t kFanOffset = 4;
+constexpr size_t kModeIndex = 0;
+constexpr uint8_t kModeMask = 0b00001110;
 
-const static uint8_t kEnabledIndex = 0;
-const static uint8_t kEnabledMask = 0b00000001;
-const static uint8_t kEnabledOffset = 0;
+constexpr size_t kFanIndex = 0;
+constexpr uint8_t kFanMask = 0b01110000;
 
-const static uint8_t kErrorIndex = 0;
-const static uint8_t kErrorMask = 0b10000000;
-const static uint8_t kErrorOffset = 7;
+constexpr size_t kErrorIndex = 0;
+constexpr uint8_t kErrorMask = 0b10000000;
 
-const static uint8_t kEconomyIndex = 1;
-const static uint8_t kEconomyMask = 0b10000000;
-const static uint8_t kEconomyOffset = 7;
+constexpr size_t kTemperatureIndex = 1;
+constexpr uint8_t kTemperatureMask = 0b01111111;
 
-const static uint8_t kTemperatureIndex = 1;
-const static uint8_t kTemperatureMask = 0b01111111;
-const static uint8_t kTemperatureOffset = 0;
+constexpr size_t kEconomyIndex = 1;
+constexpr uint8_t kEconomyMask = 0b10000000;
 
-const static uint8_t kUpdateMagicIndex = 2;
-const static uint8_t kUpdateMagicMask = 0b11110000;
-const static uint8_t kUpdateMagicOffset = 4;
+constexpr size_t kSwingStepIndex = 2;
+constexpr uint8_t kSwingStepMask = 0b00000010;
 
-const static uint8_t kSwingIndex = 2;
-const static uint8_t kSwingMask = 0b00000100;
-const static uint8_t kSwingOffset = 2;
+constexpr size_t kSwingIndex = 2;
+constexpr uint8_t kSwingMask = 0b00000100;
 
-const static uint8_t kSwingStepIndex = 2;
-const static uint8_t kSwingStepMask = 0b00000010;
-const static uint8_t kSwingStepOffset = 1;
+constexpr size_t kUpdateMagicIndex = 2;
+constexpr uint8_t kUpdateMagicMask = 0b11110000;
 
-const static uint8_t kControllerPresentIndex = 3;
-const static uint8_t kControllerPresentMask = 0b00000001;
-const static uint8_t kControllerPresentOffset = 0;
+constexpr size_t kControllerPresentIndex = 3;
+constexpr uint8_t kControllerPresentMask = 0b00000001;
 
-FujiRegister::FujiRegister(uint8_t *data) { bytes_ = data; }
+}  // namespace
 
-std::array<uint8_t, 5> FujiRegister::Payload() const {
-  std::array<uint8_t, 5> ret;
-  std::copy(bytes_, bytes_ + 5, ret.begin());
-  return ret;
-}
-
-FujiStatusRegister::FujiStatusRegister(uint8_t *data) : FujiRegister(data) {}
+FujiStatusRegister::FujiStatusRegister(const std::array<uint8_t, 5> &data)
+    : bytes_(data) {}
 
 void FujiStatusRegister::SetMode(mode_t mode) {
-  bytes_[kModeIndex] = (bytes_[kModeIndex] & ~kModeMask) |
-                       (static_cast<uint8_t>(mode) << kModeOffset);
+  SetBits<kModeIndex, kModeMask>(static_cast<uint8_t>(mode));
 }
 
-const mode_t FujiStatusRegister::Mode() const {
-  switch ((bytes_[kModeIndex] & kModeMask) >> kModeOffset) {
+mode_t FujiStatusRegister::Mode() const {
+  switch (GetBits<kModeIndex, kModeMask>()) {
     case static_cast<uint8_t>(mode_t::AUTO):
       return mode_t::AUTO;
     case static_cast<uint8_t>(mode_t::COOL):
@@ -91,21 +74,19 @@ const mode_t FujiStatusRegister::Mode() const {
 }
 
 void FujiStatusRegister::SetEnabled(bool enabled) {
-  bytes_[kModeIndex] = (bytes_[kEnabledIndex] & ~kEnabledMask) |
-                       ((uint8_t)enabled << kEnabledOffset);
+  SetBits<kEnabledIndex, kEnabledMask>(enabled);
 }
 
-const bool FujiStatusRegister::Enabled() const {
-  return (bytes_[kEnabledIndex] & kEnabledMask) >> kEnabledOffset;
+bool FujiStatusRegister::Enabled() const {
+  return GetBits<kEnabledIndex, kEnabledMask>() != 0;
 }
 
 void FujiStatusRegister::SetFan(fan_t fan) {
-  bytes_[kFanIndex] = (bytes_[kFanIndex] & ~kFanMask) |
-                      (static_cast<uint8_t>(fan) << kFanOffset);
+  SetBits<kFanIndex, kFanMask>(static_cast<uint8_t>(fan));
 }
 
-const fan_t FujiStatusRegister::Fan() const {
-  switch ((bytes_[kFanIndex] & kFanMask) >> kFanOffset) {
+fan_t FujiStatusRegister::Fan() const {
+  switch (GetBits<kFanIndex, kFanMask>()) {
     case static_cast<uint8_t>(fan_t::AUTO):
       return fan_t::AUTO;
     case static_cast<uint8_t>(fan_t::MAX):
@@ -123,71 +104,62 @@ const fan_t FujiStatusRegister::Fan() const {
 }
 
 void FujiStatusRegister::SetError(bool error) {
-  bytes_[kErrorIndex] = (bytes_[kErrorIndex] & ~kErrorMask) |
-                        (static_cast<uint8_t>(error) << kErrorOffset);
+  SetBits<kErrorIndex, kErrorMask>(error);
 }
 
-const bool FujiStatusRegister::Error() const {
-  return (bytes_[kErrorIndex] & kErrorMask) >> kErrorOffset;
+bool FujiStatusRegister::Error() const {
+  return GetBits<kErrorIndex, kErrorMask>() != 0;
 }
 
 void FujiStatusRegister::SetEconomy(bool economy) {
-  bytes_[kEconomyIndex] = (bytes_[kEconomyIndex] & ~kEconomyMask) |
-                          (static_cast<uint8_t>(economy) << kEconomyOffset);
+  SetBits<kEconomyIndex, kEconomyMask>(economy);
 }
 
-const bool FujiStatusRegister::Economy() const {
-  return (bytes_[kEconomyIndex] & kEconomyMask) >> kEconomyOffset;
+bool FujiStatusRegister::Economy() const {
+  return GetBits<kEconomyIndex, kEconomyMask>() != 0;
 }
 
 void FujiStatusRegister::SetTemperature(uint8_t temp) {
-  bytes_[kTemperatureIndex] = (bytes_[kTemperatureIndex] & ~kTemperatureMask) |
-                              (temp << kTemperatureOffset);
+  SetBits<kTemperatureIndex, kTemperatureMask>(temp);
 }
 
-const uint8_t FujiStatusRegister::Temperature() const {
-  return (bytes_[kTemperatureIndex] & kTemperatureMask) >> kTemperatureOffset;
+uint8_t FujiStatusRegister::Temperature() const {
+  return GetBits<kTemperatureIndex, kTemperatureMask>();
 }
 
 void FujiStatusRegister::SetSwing(bool swing) {
-  bytes_[kSwingIndex] =
-      (bytes_[kSwingIndex] & ~kSwingMask) | (swing << kSwingOffset);
+  SetBits<kSwingIndex, kSwingMask>(swing);
 }
 
-const bool FujiStatusRegister::Swing() const {
-  return (bytes_[kSwingIndex] & kSwingMask) >> kSwingOffset;
+bool FujiStatusRegister::Swing() const {
+  return GetBits<kSwingIndex, kSwingMask>() != 0;
 }
 
-void FujiStatusRegister::SetSwingStep(bool swing) {
-  bytes_[kSwingStepIndex] =
-      (bytes_[kSwingStepIndex] & ~kSwingStepMask) | (swing << kSwingStepOffset);
+void FujiStatusRegister::SetSwingStep(bool swing_step) {
+  SetBits<kSwingStepIndex, kSwingStepMask>(swing_step);
 }
 
-const bool FujiStatusRegister::SwingStep() const {
-  return (bytes_[kSwingStepIndex] & kSwingStepMask) >> kSwingStepOffset;
+bool FujiStatusRegister::SwingStep() const {
+  return GetBits<kSwingStepIndex, kSwingStepMask>() != 0;
 }
 
 void FujiStatusRegister::SetControllerPresent(bool controller_present) {
-  bytes_[kControllerPresentIndex] =
-      (bytes_[kControllerPresentIndex] & ~kControllerPresentMask) |
-      (controller_present << kControllerPresentOffset);
+  SetBits<kControllerPresentIndex, kControllerPresentMask>(controller_present);
 }
 
-const bool FujiStatusRegister::ControllerPresent() const {
-  return (bytes_[kControllerPresentIndex] & kControllerPresentMask) >>
-         kControllerPresentOffset;
+bool FujiStatusRegister::ControllerPresent() const {
+  return GetBits<kControllerPresentIndex, kControllerPresentMask>() != 0;
 }
 
 void FujiStatusRegister::SetUpdateMagic(uint8_t update_magic) {
-  bytes_[kUpdateMagicIndex] = (bytes_[kUpdateMagicIndex] & ~kUpdateMagicMask) |
-                              (update_magic << kUpdateMagicOffset);
+  SetBits<kUpdateMagicIndex, kUpdateMagicMask>(update_magic);
 }
 
-const uint8_t FujiStatusRegister::UpdateMagic() const {
-  return (bytes_[kUpdateMagicIndex] & kUpdateMagicMask) >> kUpdateMagicOffset;
+uint8_t FujiStatusRegister::UpdateMagic() const {
+  return GetBits<kUpdateMagicIndex, kUpdateMagicMask>();
 }
 
-const std::string FujiStatusRegister::DebugInfo() const {
+std::string FujiStatusRegister::DebugInfo() const {
   std::string str;
   str.append(" Mode: ");
   str.append(ToString(Mode()));

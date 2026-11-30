@@ -92,18 +92,15 @@ FujiControllerFrame FujiAcProtocolHandler::SendErrorQueryFrame() {
 FujiControllerFrame FujiAcProtocolHandler::SendStatusFrame() {
   // First, we initialize empty controller frame.
   FujiControllerFrame f;
-  std::array<uint8_t, 5> payload;
-  payload.fill(0);
-  FujiStatusRegister status(payload.data());
   // Third byte of controller status frame is value from
   // wired-controller temperature sensor (I think it's in Celsius multiplied by
   // 2). AC unit ignores this value unless it's configured to use external
   // sensor.
   // TODO: remove this magic and implement temp. sensor one day.
-  payload[3] = 47;
+  FujiStatusRegister status({0, 0, 0, 47, 0});
   // Next, let's build response frame based on our local-state.
   ac_state_->BuildStatusRegisterResponse(&status);
-  f.WithPayload(payload);
+  f.WithPayload(status.Payload());
   // We want next frame to be of type STATUS too.
   f.WithQueryRegister(RegisterType::STATUS);
   if (!ac_state_->Merged()) {
@@ -126,22 +123,18 @@ FujiControllerFrame FujiAcProtocolHandler::SendStatusFrame() {
 FujiControllerFrame FujiAcProtocolHandler::SendLoggedInFrame() {
   // This is effectively same as above, but no state change occurs.
   FujiControllerFrame f;
-  std::array<uint8_t, 5> payload;
-  payload.fill(0);
   f.WithLoginBit(true);
-  FujiStatusRegister status(payload.data());
   // TODO: remove this magic.
-  payload[3] = 47;
+  FujiStatusRegister status({0, 0, 0, 47, 0});
   ac_state_->BuildStatusRegisterResponse(&status);
-  f.WithPayload(payload);
+  f.WithPayload(status.Payload());
   f.WithQueryRegister(RegisterType::STATUS);
   return f;
 }
 
 void FujiAcProtocolHandler::UpdateFromMasterStatusRegister(
     const FujiMasterFrame &master_frame) {
-  std::array<uint8_t, 5> payload = master_frame.Payload();
-  FujiStatusRegister status(payload.data());
+  FujiStatusRegister status(master_frame.Payload());
   if (ac_state_->ErrorFlag() != status.Error()) {
     // If error bit is set, set the flag and query for Error register next
     // cycle.

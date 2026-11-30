@@ -15,52 +15,74 @@
 #ifndef FUJI_REGISTER_H_
 #define FUJI_REGISTER_H_
 
-#include <bits/stdint-uintn.h>
-
 #include <array>
+#include <cstddef>
+#include <cstdint>
+#include <string>
 
 #include "fuji_types.h"
 
 namespace fuji_iot {
-// Controller communicated with AC unit using 8-byte frames (see fuji_frame.h)
-// This is a helper class to manage payload within those frames.
-class FujiRegister {
+// Controller communicates with AC unit using 8-byte frames (see fuji_frame.h).
+// Helper for accessing the 5-byte payload of the STATUS register.
+class FujiStatusRegister {
  public:
-  FujiRegister(uint8_t *data);
-  std::array<uint8_t, 5> Payload() const;
+  FujiStatusRegister() = default;
+  explicit FujiStatusRegister(const std::array<uint8_t, 5> &data);
 
- protected:
-  uint8_t *bytes_;
-};
-
-// Helper for accessing payload of STATUS register.
-class FujiStatusRegister : public FujiRegister {
- public:
-  FujiStatusRegister(uint8_t *data);
+  const std::array<uint8_t, 5> &Payload() const { return bytes_; }
 
   void SetMode(mode_t mode);
-  const mode_t Mode() const;
+  mode_t Mode() const;
   void SetEnabled(bool enabled);
-  const bool Enabled() const;
+  bool Enabled() const;
   void SetFan(fan_t fan);
-  const fan_t Fan() const;
+  fan_t Fan() const;
   void SetError(bool error);
-  const bool Error() const;
+  bool Error() const;
   void SetEconomy(bool economy);
-  const bool Economy() const;
+  bool Economy() const;
   void SetTemperature(uint8_t temp);
-  const uint8_t Temperature() const;
+  uint8_t Temperature() const;
   void SetSwing(bool swing);
-  const bool Swing() const;
-  void SetSwingStep(bool swing);
-  const bool SwingStep() const;
-  void SetControllerPresent(bool swing);
-  const bool ControllerPresent() const;
+  bool Swing() const;
+  void SetSwingStep(bool swing_step);
+  bool SwingStep() const;
+  void SetControllerPresent(bool controller_present);
+  bool ControllerPresent() const;
   void SetUpdateMagic(uint8_t update_magic);
-  const uint8_t UpdateMagic() const;
-  const std::string DebugInfo() const;
+  uint8_t UpdateMagic() const;
+  std::string DebugInfo() const;
+
+ private:
+  static constexpr uint8_t BitOffset(uint8_t mask) {
+    uint8_t offset = 0;
+    while ((mask & 1u) == 0) {
+      mask >>= 1;
+      ++offset;
+    }
+    return offset;
+  }
+
+  template <size_t Index, uint8_t Mask>
+  uint8_t GetBits() const {
+    static_assert(Index < 5, "Register payload index out of bounds");
+    static_assert(Mask != 0, "Bit mask must be non-zero");
+    return (bytes_[Index] & Mask) >> BitOffset(Mask);
+  }
+
+  template <size_t Index, uint8_t Mask>
+  void SetBits(uint8_t value) {
+    static_assert(Index < 5, "Register payload index out of bounds");
+    static_assert(Mask != 0, "Bit mask must be non-zero");
+    bytes_[Index] =
+        (bytes_[Index] & ~Mask) | ((value << BitOffset(Mask)) & Mask);
+  }
+
+  std::array<uint8_t, 5> bytes_{};
 };
 
 }  // namespace fuji_iot
 
 #endif
+

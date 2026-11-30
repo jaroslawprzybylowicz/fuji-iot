@@ -122,8 +122,7 @@ const std::string FujiMasterFrame::DebugInfo() const {
 
   switch (Type()) {
     case RegisterType::STATUS: {
-      auto payload = Payload();
-      FujiStatusRegister status(payload.data());
+      FujiStatusRegister status(Payload());
       str.append(" Status register: ");
       str.append(status.DebugInfo());
     }

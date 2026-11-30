@@ -19,7 +19,6 @@
 #include <gtest/gtest_prod.h>
 
 #include <array>
-#include <memory>
 
 #include "protocol/fuji_frame.h"
 
@@ -58,11 +57,10 @@ class FujiAcUnitSim {
   FRIEND_TEST(FujiAcUnitSimTest, TestGolden);
   FRIEND_TEST(FujiAcUnitSimTest, TurnOn);
   FRIEND_TEST(FujiAcUnitSimTest, WiredControlGolden);
-  std::unique_ptr<FujiStatusRegister> status_;
+  FujiStatusRegister status_;
 
  private:
   void Update();
-  std::array<uint8_t, 8> status_register_;
   std::array<uint8_t, 8> error_register_;
   std::array<uint8_t, 8> login_register_;
   RegisterType next_query_register_;
