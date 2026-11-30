@@ -14,17 +14,10 @@
 
 #include "fuji_ac_protocol_handler.h"
 
-#include <memory>
-
 #include "absl/types/optional.h"
 #include "fuji_ac_state.h"
 
 namespace fuji_iot {
-
-FujiAcProtocolHandler::FujiAcProtocolHandler(
-    std::unique_ptr<FujiAcState> state) {
-  ac_state_ = std::move(state);
-}
 
 absl::optional<FujiControllerFrame> FujiAcProtocolHandler::HandleMasterFrame(
     const FujiMasterFrame &master_frame) {
@@ -43,7 +36,7 @@ absl::optional<FujiControllerFrame> FujiAcProtocolHandler::HandleMasterFrame(
       // ac_state_ represents current state of the main unit, but if user made
       // changes to it, local state takes precedence and we ignore incoming
       // data.
-      if (ac_state_->Merged()) UpdateFromMasterStatusRegister(master_frame);
+      if (ac_state_.Merged()) UpdateFromMasterStatusRegister(master_frame);
       break;
     case RegisterType::LOGIN:
       // At the very beggining of the communication, wired-controller
@@ -99,22 +92,22 @@ FujiControllerFrame FujiAcProtocolHandler::SendStatusFrame() {
   // TODO: remove this magic and implement temp. sensor one day.
   FujiStatusRegister status({0, 0, 0, 47, 0});
   // Next, let's build response frame based on our local-state.
-  ac_state_->BuildStatusRegisterResponse(&status);
+  ac_state_.BuildStatusRegisterResponse(&status);
   f.WithPayload(status.Payload());
   // We want next frame to be of type STATUS too.
   f.WithQueryRegister(RegisterType::STATUS);
-  if (!ac_state_->Merged()) {
+  if (!ac_state_.Merged()) {
     // If data was not merged, we want AC unit to use our local
     // version.
     f.WithWriteBit(true);
-    if (ac_state_->SwingStep()) {
+    if (ac_state_.SwingStep()) {
       // If swing step is used, main unit will automatically clear it
       // next cycle.
-      ac_state_->SetSwingStep(false);
-      ac_state_->SetMerged(false);
+      ac_state_.SetSwingStep(false);
+      ac_state_.SetMerged(false);
     } else {
       // If not, after a write we can consider local state to be merged.
-      ac_state_->SetMerged(true);
+      ac_state_.SetMerged(true);
     }
   }
   return f;
@@ -126,7 +119,7 @@ FujiControllerFrame FujiAcProtocolHandler::SendLoggedInFrame() {
   f.WithLoginBit(true);
   // TODO: remove this magic.
   FujiStatusRegister status({0, 0, 0, 47, 0});
-  ac_state_->BuildStatusRegisterResponse(&status);
+  ac_state_.BuildStatusRegisterResponse(&status);
   f.WithPayload(status.Payload());
   f.WithQueryRegister(RegisterType::STATUS);
   return f;
@@ -135,13 +128,13 @@ FujiControllerFrame FujiAcProtocolHandler::SendLoggedInFrame() {
 void FujiAcProtocolHandler::UpdateFromMasterStatusRegister(
     const FujiMasterFrame &master_frame) {
   FujiStatusRegister status(master_frame.Payload());
-  if (ac_state_->ErrorFlag() != status.Error()) {
+  if (ac_state_.ErrorFlag() != status.Error()) {
     // If error bit is set, set the flag and query for Error register next
     // cycle.
     error_read_ = true;
   }
-  ac_state_->MergeFromMasterStatusRegister(status);
-  if (!ac_state_->ControllerPresent()) {
+  ac_state_.MergeFromMasterStatusRegister(status);
+  if (!ac_state_.ControllerPresent()) {
     // If controller is not registered with main unit, set flag and query for
     // Login register next cycle.
     login_read_ = true;

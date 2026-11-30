@@ -36,11 +36,11 @@ namespace fuji_iot {
 
 class FujiACControllerSimServiceImpl final
     : public proto::FujiACControllerService::Service,
-      FujiAcSerialInterface {
+      public FujiAcSerialInterface {
  public:
   FujiACControllerSimServiceImpl() {
     sim_ = std::unique_ptr<sim::FujiAcUnitSim>(new sim::FujiAcUnitSim());
-    controller_ = std::move(FujiAcController::MakeFujiAcController(this));
+    controller_ = std::make_unique<FujiAcController>(this);
   }
 
   virtual void WriteControllerFrame(const FujiControllerFrame &frame) {
@@ -84,11 +84,11 @@ class FujiACControllerSimServiceImpl final
 
 class FujiACControllerRealServiceImpl final
     : public proto::FujiACControllerService::Service,
-      FujiAcSerialInterface {
+      public FujiAcSerialInterface {
  public:
   FujiACControllerRealServiceImpl() {
     reader_ = FujiAcSerialReader::Build(FLAGS_serial_port);
-    controller_ = std::move(FujiAcController::MakeFujiAcController(this));
+    controller_ = std::make_unique<FujiAcController>(this);
   }
 
   virtual void WriteControllerFrame(const FujiControllerFrame &frame) {
