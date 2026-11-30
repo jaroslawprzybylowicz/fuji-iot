@@ -63,10 +63,13 @@ cc_binary(
     deps = [
         ":fuji_ac_controller",
         ":fuji_ac_controller_cc_grpc",
+        ":fuji_ac_serial_interface",
         ":fuji_ac_serial_reader",
         "//sim:fuji_ac_unit_sim",
-        "@grpc//:grpc++",
+        "@abseil-cpp//absl/strings:str_format",
+        "@abseil-cpp//absl/time",
         "@glog",
+        "@grpc//:grpc++",
     ],
 )
 

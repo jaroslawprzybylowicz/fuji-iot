@@ -15,8 +15,6 @@
 #ifndef FUJI_AC_SERIAL_INTERFACE_H_
 #define FUJI_AC_SERIAL_INTERFACE_H_
 
-#include <memory>
-
 #include "absl/types/optional.h"
 #include "protocol/fuji_frame.h"
 
@@ -26,6 +24,7 @@ namespace fuji_iot
     class FujiAcSerialInterface
     {
     public:
+        virtual ~FujiAcSerialInterface() = default;
         virtual void WriteControllerFrame(const FujiControllerFrame &frame) = 0;
         virtual absl::optional<FujiMasterFrame> ReadMasterFrame() = 0;
     };

@@ -12,13 +12,16 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
-#include <iostream>
+#include <csignal>
 #include <memory>
 #include <string>
 
 #include "absl/strings/str_format.h"
+#include "absl/time/clock.h"
+#include "absl/time/time.h"
 #include "controller/fuji_ac_controller.grpc.pb.h"
 #include "controller/fuji_ac_controller.h"
+#include "controller/fuji_ac_serial_interface.h"
 #include "controller/fuji_ac_serial_reader.h"
 #include "gflags/gflags.h"
 #include "glog/logging.h"
@@ -34,74 +37,30 @@ DEFINE_int32(bind_port, 12345, "Specifies bind port");
 
 namespace fuji_iot {
 
-class FujiACControllerSimServiceImpl final
-    : public proto::FujiACControllerService::Service,
-      public FujiAcSerialInterface {
+class SimSerialAdapter final : public FujiAcSerialInterface {
  public:
-  FujiACControllerSimServiceImpl() {
-    sim_ = std::unique_ptr<sim::FujiAcUnitSim>(new sim::FujiAcUnitSim());
-    controller_ = std::make_unique<FujiAcController>(this);
+  void WriteControllerFrame(const FujiControllerFrame &frame) override {
+    sim_.PushControllerFrame(frame);
   }
 
-  virtual void WriteControllerFrame(const FujiControllerFrame &frame) {
-    sim_->PushControllerFrame(frame);
-  }
-
-  virtual absl::optional<FujiMasterFrame> ReadMasterFrame() override {
+  absl::optional<FujiMasterFrame> ReadMasterFrame() override {
     absl::SleepFor(absl::Seconds(1));
-    return sim_->GetNextMasterFrame();
-  }
-
-  ::grpc::Status GetStatus(::grpc::ServerContext *context,
-                           const proto::StatusRequest *request,
-                           proto::StatusResponse *response) {
-    VLOG(3) << "GetStatus query";
-    auto state = controller_->GetStatus();
-    VLOG(3) << "Responding with state: " << state.DebugString();
-    *response->mutable_state() = state;
-    return ::grpc::Status::OK;
-  }
-
-  ::grpc::Status Update(::grpc::ServerContext *context,
-                        const proto::UpdateRequest *request,
-                        proto::StatusResponse *response) {
-    LOG(INFO) << "Update query request: " << request->DebugString();
-    auto status = controller_->Update(request->new_state());
-    if (status.ok()) {
-      LOG(INFO) << "Update successful";
-      *response->mutable_state() = controller_->GetStatus();
-      return ::grpc::Status::OK;
-    }
-    LOG(ERROR) << "Update failed: " << status;
-    return ::grpc::Status(grpc::StatusCode::INTERNAL,
-                          "Failed to update the controller.");
+    return sim_.GetNextMasterFrame();
   }
 
  private:
-  std::unique_ptr<FujiAcController> controller_;
-  std::unique_ptr<sim::FujiAcUnitSim> sim_;
+  sim::FujiAcUnitSim sim_;
 };
 
-class FujiACControllerRealServiceImpl final
-    : public proto::FujiACControllerService::Service,
-      public FujiAcSerialInterface {
+class FujiACControllerServiceImpl final
+    : public proto::FujiACControllerService::Service {
  public:
-  FujiACControllerRealServiceImpl() {
-    reader_ = FujiAcSerialReader::Build(FLAGS_serial_port);
-    controller_ = std::make_unique<FujiAcController>(this);
-  }
-
-  virtual void WriteControllerFrame(const FujiControllerFrame &frame) {
-    reader_->WriteControllerFrame(frame);
-  }
-
-  virtual absl::optional<FujiMasterFrame> ReadMasterFrame() override {
-    return reader_->ReadMasterFrame();
-  }
+  explicit FujiACControllerServiceImpl(FujiAcController *controller)
+      : controller_(controller) {}
 
   ::grpc::Status GetStatus(::grpc::ServerContext *context,
                            const proto::StatusRequest *request,
-                           proto::StatusResponse *response) {
+                           proto::StatusResponse *response) override {
     VLOG(3) << "GetStatus query";
     auto state = controller_->GetStatus();
     VLOG(3) << "Responding with state: " << state.DebugString();
@@ -111,7 +70,7 @@ class FujiACControllerRealServiceImpl final
 
   ::grpc::Status Update(::grpc::ServerContext *context,
                         const proto::UpdateRequest *request,
-                        proto::StatusResponse *response) {
+                        proto::StatusResponse *response) override {
     LOG(INFO) << "Update query request: " << request->DebugString();
     auto status = controller_->Update(request->new_state());
     if (status.ok()) {
@@ -125,33 +84,48 @@ class FujiACControllerRealServiceImpl final
   }
 
  private:
-  std::unique_ptr<FujiAcController> controller_;
-  std::unique_ptr<FujiAcSerialReader> reader_;
+  FujiAcController *controller_;
 };
 
 // Will run server with either real controller or simulated one based on --sim
 // flag.
 void RunServer() {
-  std::string server_address =
-      absl::StrFormat("%s:%d", FLAGS_bind_address, FLAGS_bind_port);
-  std::unique_ptr<proto::FujiACControllerService::Service> service;
+  // Block SIGINT/SIGTERM before spawning controller or gRPC threads so all
+  // worker threads inherit the mask and sigwait() handles shutdown cleanly.
+  sigset_t sigset;
+  sigemptyset(&sigset);
+  sigaddset(&sigset, SIGINT);
+  sigaddset(&sigset, SIGTERM);
+  pthread_sigmask(SIG_BLOCK, &sigset, nullptr);
+
+  std::unique_ptr<FujiAcSerialInterface> serial;
   if (FLAGS_sim) {
-    service = std::unique_ptr<FujiACControllerSimServiceImpl>(
-        new FujiACControllerSimServiceImpl());
+    serial = std::make_unique<SimSerialAdapter>();
   } else {
-    service = std::unique_ptr<FujiACControllerRealServiceImpl>(
-        new FujiACControllerRealServiceImpl());
+    serial = FujiAcSerialReader::Build(FLAGS_serial_port);
   }
 
+  FujiAcController controller(serial.get());
+  FujiACControllerServiceImpl service(&controller);
+
+  std::string server_address =
+      absl::StrFormat("%s:%d", FLAGS_bind_address, FLAGS_bind_port);
   grpc::ServerBuilder builder;
   builder.AddListeningPort(server_address, grpc::InsecureServerCredentials());
-  builder.RegisterService(service.get());
+  builder.RegisterService(&service);
   std::unique_ptr<grpc::Server> server(builder.BuildAndStart());
-  if (server.get() != nullptr) {
-    server->Wait();
-  } else {
+  if (server == nullptr) {
+    controller.Shutdown();
     LOG(FATAL) << "Failed to create server";
   }
+
+  LOG(INFO) << "Server listening on " << server_address;
+  int sig = 0;
+  sigwait(&sigset, &sig);
+  LOG(INFO) << "Received signal " << sig << ", shutting down";
+  server->Shutdown();
+  server->Wait();
+  controller.Shutdown();
 }
 
 }  // namespace fuji_iot
