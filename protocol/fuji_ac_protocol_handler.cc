@@ -82,20 +82,26 @@ FujiControllerFrame FujiAcProtocolHandler::SendErrorQueryFrame() {
   return f;
 }
 
-FujiControllerFrame FujiAcProtocolHandler::SendStatusFrame() {
-  // First, we initialize empty controller frame.
+namespace {
+// Third byte of controller status frame is value from wired-controller
+// temperature sensor (Celsius * 2). AC unit ignores this value unless it is
+// configured to use an external sensor.
+// TODO: implement temperature sensor support.
+constexpr uint8_t kDefaultRoomTempHalfCelsius = 47;
+}  // namespace
+
+FujiControllerFrame FujiAcProtocolHandler::BuildBaseStatusFrame() const {
   FujiControllerFrame f;
-  // Third byte of controller status frame is value from
-  // wired-controller temperature sensor (I think it's in Celsius multiplied by
-  // 2). AC unit ignores this value unless it's configured to use external
-  // sensor.
-  // TODO: remove this magic and implement temp. sensor one day.
-  FujiStatusRegister status({0, 0, 0, 47, 0});
-  // Next, let's build response frame based on our local-state.
+  FujiStatusRegister status({0, 0, 0, kDefaultRoomTempHalfCelsius, 0});
   ac_state_.BuildStatusRegisterResponse(&status);
   f.WithPayload(status.Payload());
   // We want next frame to be of type STATUS too.
   f.WithQueryRegister(RegisterType::STATUS);
+  return f;
+}
+
+FujiControllerFrame FujiAcProtocolHandler::SendStatusFrame() {
+  FujiControllerFrame f = BuildBaseStatusFrame();
   if (!ac_state_.Merged()) {
     // If data was not merged, we want AC unit to use our local
     // version.
@@ -114,14 +120,8 @@ FujiControllerFrame FujiAcProtocolHandler::SendStatusFrame() {
 }
 
 FujiControllerFrame FujiAcProtocolHandler::SendLoggedInFrame() {
-  // This is effectively same as above, but no state change occurs.
-  FujiControllerFrame f;
+  FujiControllerFrame f = BuildBaseStatusFrame();
   f.WithLoginBit(true);
-  // TODO: remove this magic.
-  FujiStatusRegister status({0, 0, 0, 47, 0});
-  ac_state_.BuildStatusRegisterResponse(&status);
-  f.WithPayload(status.Payload());
-  f.WithQueryRegister(RegisterType::STATUS);
   return f;
 }
 

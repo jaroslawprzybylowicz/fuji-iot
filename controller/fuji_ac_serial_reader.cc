@@ -130,11 +130,7 @@ namespace fuji_iot
 
     void FujiAcSerialReader::WriteControllerFrame(const FujiControllerFrame &frame)
     {
-        std::array<uint8_t, 8> data = frame.FullFrame();
-        for (int i = 0; i < 8; i++)
-        {
-            data[i] ^= 0xFF;
-        }
+        std::array<uint8_t, 8> data = frame.ToWireBytes();
         VLOG(3) << "Writing to device";
         if (write(fd_, data.data(), 8) != 8)
         {
@@ -161,11 +157,7 @@ namespace fuji_iot
         }
         else
         {
-            for (int i = 0; i < 8; i++)
-            {
-                data[i] ^= 0xFF;
-            }
-            FujiMasterFrame f(data);
+            FujiMasterFrame f = FujiMasterFrame::FromWireBytes(data);
             VLOG(3) << "Got master frame: " << f;
             return f;
         }

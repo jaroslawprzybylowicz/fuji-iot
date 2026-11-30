@@ -15,9 +15,8 @@
 #ifndef FUJI_FRAME_H_
 #define FUJI_FRAME_H_
 
-#include <bits/stdint-uintn.h>
-
 #include <array>
+#include <cstdint>
 #include <iostream>
 #include <string>
 
@@ -50,10 +49,29 @@ const std::string ToString(const RegisterType &rt);
 
 std::ostream &operator<<(std::ostream &os, const RegisterType &rt);
 
-// This class is helper for representing frames incoming from the main unit.
-class FujiMasterFrame {
+// Base class for 8-byte protocol frames.
+class FujiFrame {
  public:
-  FujiMasterFrame(std::array<uint8_t, 8> data);
+  // Just the payload (without magic, destination, and register type).
+  std::array<uint8_t, 5> Payload() const;
+  // Returns entire logical frame content.
+  const std::array<uint8_t, 8> &FullFrame() const { return data_; }
+  // Returns frame bytes encoded for the inverted single-wire bus (XOR 0xFF).
+  std::array<uint8_t, 8> ToWireBytes() const;
+
+ protected:
+  explicit FujiFrame(const std::array<uint8_t, 8> &data) : data_(data) {}
+  static std::array<uint8_t, 8> InvertBytes(std::array<uint8_t, 8> data);
+
+  std::array<uint8_t, 8> data_;
+};
+
+// This class is helper for representing frames incoming from the main unit.
+class FujiMasterFrame : public FujiFrame {
+ public:
+  explicit FujiMasterFrame(const std::array<uint8_t, 8> &data);
+  static FujiMasterFrame FromWireBytes(
+      const std::array<uint8_t, 8> &wire_data);
   // We don't know meaning of this bit. But it is set when dest address is
   // OTHER.
   bool UnknownBit() const;
@@ -63,25 +81,20 @@ class FujiMasterFrame {
   void WithDestination(DestinationAddr dest);
   RegisterType Type() const;
   void WithType(RegisterType type);
-  // Just the payload (without magic and destination).
-  std::array<uint8_t, 5> Payload() const;
-  // Returns entire frame content.
-  std::array<uint8_t, 8> FullFrame() const;
   // Print data in this frame in human readable form.
   const std::string DebugInfo() const;
-
- private:
-  std::array<uint8_t, 8> data_;
 };
 
 std::ostream &operator<<(std::ostream &os, const FujiMasterFrame &mf);
 
 bool operator==(const FujiMasterFrame &a, const FujiMasterFrame &b);
 
-class FujiControllerFrame {
+class FujiControllerFrame : public FujiFrame {
  public:
   FujiControllerFrame();
-  FujiControllerFrame(std::array<uint8_t, 8> data);
+  explicit FujiControllerFrame(const std::array<uint8_t, 8> &data);
+  static FujiControllerFrame FromWireBytes(
+      const std::array<uint8_t, 8> &wire_data);
   DestinationAddr ControllerAddress() const;
   RegisterType QueryRegister() const;
   void WithQueryRegister(RegisterType register_type);
@@ -89,14 +102,8 @@ class FujiControllerFrame {
   void WithLoginBit(bool login);
   bool WriteBit() const;
   void WithWriteBit(bool write);
-  std::array<uint8_t, 5> Payload() const;
-  std::array<uint8_t, 8> FullFrame() const;
   void WithPayload(const std::array<uint8_t, 5> &payload);
-  std::array<uint8_t, 8> BuildFrame();
   const std::string DebugInfo() const;
-
- private:
-  std::array<uint8_t, 8> data_;
 };
 
 std::ostream &operator<<(std::ostream &os, const FujiControllerFrame &cf);

@@ -69,5 +69,29 @@ TEST_F(FujiFrameTest, TypeAccessor) {
   EXPECT_EQ(RegisterType::LOGIN, frame_->Type());
 }
 
+TEST_F(FujiFrameTest, WireBytesRoundTrip) {
+  const std::array<uint8_t, 8> logical = {0x00, 0xa0, 0x00, 0x46,
+                                          0x12, 0xa0, 0x01, 0x20};
+  const std::array<uint8_t, 8> wire = {0xff, 0x5f, 0xff, 0xb9,
+                                       0xed, 0x5f, 0xfe, 0xdf};
+  FujiMasterFrame mf(logical);
+  EXPECT_EQ(mf.ToWireBytes(), wire);
+  EXPECT_EQ(FujiMasterFrame::FromWireBytes(wire), mf);
+
+  FujiControllerFrame cf(logical);
+  EXPECT_EQ(cf.ToWireBytes(), wire);
+  EXPECT_EQ(FujiControllerFrame::FromWireBytes(wire), cf);
+}
+
+TEST_F(FujiFrameTest, ControllerFrameDefaults) {
+  FujiControllerFrame cf;
+  EXPECT_EQ(cf.FullFrame(),
+            (std::array<uint8_t, 8>({0x20, 0x81, 0x00, 0x00,
+                                     0x00, 0x00, 0x00, 0x00})));
+  EXPECT_FALSE(cf.LoginBit());
+  EXPECT_FALSE(cf.WriteBit());
+  EXPECT_EQ(cf.QueryRegister(), RegisterType::STATUS);
+}
+
 }  // namespace test
 }  // namespace fuji_iot

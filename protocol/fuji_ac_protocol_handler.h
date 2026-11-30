@@ -50,6 +50,7 @@ class FujiAcProtocolHandler {
       const FujiMasterFrame &master_frame);
 
  private:
+  FujiControllerFrame BuildBaseStatusFrame() const;
   FujiControllerFrame SendLoginFrame();
   FujiControllerFrame SendErrorQueryFrame();
   FujiControllerFrame SendStatusFrame();

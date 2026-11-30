@@ -25,7 +25,7 @@ class FujiAcProtocolHandlerTest : public testing::Test {
   void ExpectResponse(std::array<uint8_t, 8> mf, std::array<uint8_t, 8> resp) {
     auto r = handler_.HandleMasterFrame(FujiMasterFrame(mf));
     EXPECT_EQ(r.has_value(), true);
-    EXPECT_EQ(r.value().BuildFrame(), resp);
+    EXPECT_EQ(r.value().FullFrame(), resp);
   }
 
   void ExpectNull(std::array<uint8_t, 8> mf) {
