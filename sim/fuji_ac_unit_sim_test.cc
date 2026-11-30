@@ -47,7 +47,7 @@ TEST_F(FujiAcUnitSimTest, Startup) {
 }
 
 TEST_F(FujiAcUnitSimTest, TestReconnect) {
-  sim_->status_->SetControllerPresent(true);
+  sim_->status_.SetControllerPresent(true);
   ExpectMasterFrame({0x00, 0xa0, 0x00, 0x46, 0x12, 0xa0, 0x01, 0x20},
                     {0x20, 0x81, 0x20, 0x00, 0x00, 0x00, 0x00, 0x00});
   ExpectMasterFrame({0x00, 0xa0, 0x20, 0x1f, 0x1f, 0x05, 0x01, 0x00},
@@ -57,7 +57,7 @@ TEST_F(FujiAcUnitSimTest, TestReconnect) {
 }
 
 TEST_F(FujiAcUnitSimTest, RemoteTurnOnTurnOff) {
-  sim_->status_->SetControllerPresent(true);
+  sim_->status_.SetControllerPresent(true);
   ExpectMasterFrame({0x00, 0xa0, 0x00, 0x46, 0x12, 0xa0, 0x01, 0x20},
                     {0x20, 0x81, 0x00, 0x46, 0x12, 0x00, 0x2f, 0x00});
   sim_->SetEnabled(true);
@@ -74,9 +74,9 @@ TEST_F(FujiAcUnitSimTest, RemoteTurnOnTurnOff) {
 }
 
 TEST_F(FujiAcUnitSimTest, TestGolden) {
-  sim_->status_->SetControllerPresent(true);
-  sim_->status_->SetTemperature(22);
-  sim_->status_->SetEnabled(true);
+  sim_->status_.SetControllerPresent(true);
+  sim_->status_.SetTemperature(22);
+  sim_->status_.SetEnabled(true);
 
   ExpectMasterFrame({0x00, 0xa0, 0x00, 0x47, 0x16, 0xa0, 0x01, 0x20},
                     {0x20, 0x81, 0x00, 0x47, 0x16, 0x00, 0x2f, 0x00});
@@ -215,9 +215,9 @@ TEST_F(FujiAcUnitSimTest, TestGolden) {
 }
 
 TEST_F(FujiAcUnitSimTest, TurnOn) {
-  sim_->status_->SetControllerPresent(true);
-  sim_->status_->SetTemperature(23);
-  sim_->status_->SetFan(fan_t::AUTO);
+  sim_->status_.SetControllerPresent(true);
+  sim_->status_.SetTemperature(23);
+  sim_->status_.SetFan(fan_t::AUTO);
   ExpectMasterFrame({0x00, 0xa0, 0x00, 0x06, 0x17, 0xa0, 0x01, 0x20},
                     {0x20, 0x81, 0x00, 0x06, 0x17, 0x00, 0x2f, 0x00});
   // Set enabled.
@@ -231,9 +231,9 @@ TEST_F(FujiAcUnitSimTest, TurnOn) {
 }
 
 TEST_F(FujiAcUnitSimTest, WiredControlGolden) {
-  sim_->status_->SetControllerPresent(true);
-  sim_->status_->SetTemperature(23);
-  sim_->status_->SetFan(fan_t::AUTO);
+  sim_->status_.SetControllerPresent(true);
+  sim_->status_.SetTemperature(23);
+  sim_->status_.SetFan(fan_t::AUTO);
   ExpectMasterFrame({0x00, 0xa0, 0x00, 0x06, 0x17, 0xa0, 0x01, 0x20},
                     {0x20, 0x81, 0x00, 0x06, 0x17, 0x00, 0x2f, 0x00});
   // state_->SetEnabled(true);
