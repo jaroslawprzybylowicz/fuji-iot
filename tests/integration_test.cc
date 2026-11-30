@@ -12,6 +12,8 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
+#include <memory>
+
 #include "absl/synchronization/mutex.h"
 #include "absl/types/optional.h"
 #include "controller/fuji_ac_controller.h"
@@ -84,7 +86,7 @@ class FujiAcServerTest : public testing::Test, FujiAcSerialInterface {
   }
 
   void SetUp() override {
-    controller_ = std::move(FujiAcController::MakeFujiAcController(this));
+    controller_ = std::make_unique<FujiAcController>(this);
     controller_->GetStatus();
   }
 
