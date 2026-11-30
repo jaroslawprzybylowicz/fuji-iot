@@ -1,6 +1,5 @@
 load("@rules_proto//proto:defs.bzl", "proto_library")
 load("@grpc//bazel:cc_grpc_library.bzl", "cc_grpc_library")
-load("@grpc//bazel:grpc_build_system.bzl", "grpc_proto_library")
 
 package(default_visibility = ["//visibility:public"])
 

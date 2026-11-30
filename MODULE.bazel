@@ -4,8 +4,9 @@
 #
 # For more details, please check https://github.com/bazelbuild/bazel/issues/18958
 ###############################################################################
-bazel_dep(name = "googletest", version = "1.15.2")
-bazel_dep(name = "abseil-cpp", version = "20240722.0.bcr.2")
+bazel_dep(name = "googletest", version = "1.17.0.bcr.2")
+bazel_dep(name = "abseil-cpp", version = "20260526.0")
 bazel_dep(name = "rules_proto", version = "7.1.0")
-bazel_dep(name = "glog", version = "0.7.1")
-bazel_dep(name = "grpc", version = "1.69.0")
+bazel_dep(name = "glog", version = "0.7.1.bcr.2")
+bazel_dep(name = "grpc", version = "1.85.4")
+

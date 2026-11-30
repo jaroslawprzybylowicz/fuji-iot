@@ -13,6 +13,9 @@ build:tsan --copt=-DGPR_NO_DIRECT_SYSCALLS
 build:tsan --copt=-DGRPC_TSAN
 build:tsan --linkopt=-fsanitize=thread
 
+build --cxxopt=-std=c++17
+build --host_cxxopt=-std=c++17
 build --copt -fPIC
 build --copt -g
 build --strip=never
+
