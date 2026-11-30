@@ -53,9 +53,6 @@ class FujiAcState {
   void MergeFromMasterStatusRegister(const FujiStatusRegister &status);
 
  private:
-  void SetControllerPresent(bool controller_present);
-  void SetErrorFlag(bool error_flag);
-
   mode_t mode_ = mode_t::AUTO;
   bool enabled_ = false;
   fan_t fan_ = fan_t::AUTO;

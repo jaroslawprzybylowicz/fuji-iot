@@ -54,7 +54,30 @@ std::ostream &operator<<(std::ostream &os, const RegisterType &rt) {
   return os;
 }
 
-FujiMasterFrame::FujiMasterFrame(std::array<uint8_t, 8> data) { data_ = data; }
+std::array<uint8_t, 5> FujiFrame::Payload() const {
+  std::array<uint8_t, 5> ret;
+  std::copy(data_.begin() + 3, data_.end(), ret.begin());
+  return ret;
+}
+
+std::array<uint8_t, 8> FujiFrame::ToWireBytes() const {
+  return InvertBytes(data_);
+}
+
+std::array<uint8_t, 8> FujiFrame::InvertBytes(std::array<uint8_t, 8> data) {
+  for (uint8_t &b : data) {
+    b ^= 0xFF;
+  }
+  return data;
+}
+
+FujiMasterFrame::FujiMasterFrame(const std::array<uint8_t, 8> &data)
+    : FujiFrame(data) {}
+
+FujiMasterFrame FujiMasterFrame::FromWireBytes(
+    const std::array<uint8_t, 8> &wire_data) {
+  return FujiMasterFrame(InvertBytes(wire_data));
+}
 
 bool FujiMasterFrame::UnknownBit() const { return (data_[1] & 0b10000000) > 0; }
 
@@ -99,14 +122,6 @@ void FujiMasterFrame::WithType(RegisterType type) {
   data_[2] |= static_cast<uint8_t>(type) << 4;
 }
 
-std::array<uint8_t, 5> FujiMasterFrame::Payload() const {
-  std::array<uint8_t, 5> ret;
-  std::copy(data_.begin() + 3, data_.end(), ret.begin());
-  return ret;
-}
-
-std::array<uint8_t, 8> FujiMasterFrame::FullFrame() const { return data_; }
-
 const std::string FujiMasterFrame::DebugInfo() const {
   std::string str;
   str.append("Register type: ");
@@ -125,19 +140,22 @@ const std::string FujiMasterFrame::DebugInfo() const {
       FujiStatusRegister status(Payload());
       str.append(" Status register: ");
       str.append(status.DebugInfo());
-    }
-    default:
-      str.append(" Payload: ");
-      str.append(std::to_string(Payload()[0]));
-      str.append(" ");
-      str.append(std::to_string(Payload()[1]));
-      str.append(" ");
-      str.append(std::to_string(Payload()[2]));
-      str.append(" ");
-      str.append(std::to_string(Payload()[3]));
-      str.append(" ");
-      str.append(std::to_string(Payload()[4]));
       break;
+    }
+    default: {
+      const auto payload = Payload();
+      str.append(" Payload: ");
+      str.append(std::to_string(payload[0]));
+      str.append(" ");
+      str.append(std::to_string(payload[1]));
+      str.append(" ");
+      str.append(std::to_string(payload[2]));
+      str.append(" ");
+      str.append(std::to_string(payload[3]));
+      str.append(" ");
+      str.append(std::to_string(payload[4]));
+      break;
+    }
   }
 
   return str;
@@ -153,12 +171,15 @@ bool operator==(const FujiMasterFrame &a, const FujiMasterFrame &b) {
 }
 
 FujiControllerFrame::FujiControllerFrame()
-    : FujiControllerFrame({0, 129, 0, 0, 0, 0, 0, 0}) {
-  data_[0] = static_cast<uint8_t>(DestinationAddr::WIRED_CONTROLLER_ADDR);
-}
+    : FujiFrame({static_cast<uint8_t>(DestinationAddr::WIRED_CONTROLLER_ADDR),
+                 129, 0, 0, 0, 0, 0, 0}) {}
 
-FujiControllerFrame::FujiControllerFrame(std::array<uint8_t, 8> data) {
-  data_ = data;
+FujiControllerFrame::FujiControllerFrame(const std::array<uint8_t, 8> &data)
+    : FujiFrame(data) {}
+
+FujiControllerFrame FujiControllerFrame::FromWireBytes(
+    const std::array<uint8_t, 8> &wire_data) {
+  return FujiControllerFrame(InvertBytes(wire_data));
 }
 
 DestinationAddr FujiControllerFrame::ControllerAddress() const {
@@ -207,21 +228,12 @@ bool FujiControllerFrame::WriteBit() const {
   return (data_[2] & 0b00001000) != 0;
 }
 
-std::array<uint8_t, 5> FujiControllerFrame::Payload() const {
-  std::array<uint8_t, 5> payload;
-  std::copy(data_.begin() + 3, data_.end(), payload.begin());
-  return payload;
-}
-
-std::array<uint8_t, 8> FujiControllerFrame::FullFrame() const { return data_; }
-
 void FujiControllerFrame::WithPayload(const std::array<uint8_t, 5> &payload) {
   std::copy(payload.begin(), payload.end(), data_.begin() + 3);
 }
 
-std::array<uint8_t, 8> FujiControllerFrame::BuildFrame() { return data_; }
-
 const std::string FujiControllerFrame::DebugInfo() const {
+  const auto payload = Payload();
   std::string str;
   str.append("Query register: ");
   str.append(ToString(QueryRegister()));
@@ -238,15 +250,15 @@ const std::string FujiControllerFrame::DebugInfo() const {
     str.append("false");
   }
   str.append(" Payload: ");
-  str.append(std::to_string(Payload()[0]));
+  str.append(std::to_string(payload[0]));
   str.append(" ");
-  str.append(std::to_string(Payload()[1]));
+  str.append(std::to_string(payload[1]));
   str.append(" ");
-  str.append(std::to_string(Payload()[2]));
+  str.append(std::to_string(payload[2]));
   str.append(" ");
-  str.append(std::to_string(Payload()[3]));
+  str.append(std::to_string(payload[3]));
   str.append(" ");
-  str.append(std::to_string(Payload()[4]));
+  str.append(std::to_string(payload[4]));
 
   return str;
 }
