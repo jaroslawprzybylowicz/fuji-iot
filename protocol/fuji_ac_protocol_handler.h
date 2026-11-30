@@ -17,8 +17,6 @@
 
 #include <gtest/gtest_prod.h>
 
-#include <memory>
-
 #include "absl/types/optional.h"
 #include "fuji_ac_state.h"
 #include "fuji_frame.h"
@@ -38,9 +36,11 @@ namespace fuji_iot {
 // there is not state change) and will treat lack of responses as an error.
 class FujiAcProtocolHandler {
  public:
-  // Takes ownership of state object, but caller should keep it reference to
-  // read and modify AC unit state.
-  FujiAcProtocolHandler(std::unique_ptr<FujiAcState> state);
+  FujiAcProtocolHandler() = default;
+
+  FujiAcState &State() { return ac_state_; }
+  const FujiAcState &State() const { return ac_state_; }
+
   // Processes data from main unit, updates state object with master_frame data
   // and optionally returns a controller frame that should be sent back to main
   // unit. If state was modified in between the calls (for example to change AC
@@ -57,7 +57,7 @@ class FujiAcProtocolHandler {
   void UpdateFromMasterStatusRegister(const FujiMasterFrame &master_frame);
   void UpdateFromMasterErrorRegister(const FujiMasterFrame &master_frame);
 
-  std::unique_ptr<FujiAcState> ac_state_;
+  FujiAcState ac_state_;
   bool error_read_ = false;
   bool login_read_ = true;
   FRIEND_TEST(FujiAcProtocolHandlerTest, RemoteTurnOnTurnOff);

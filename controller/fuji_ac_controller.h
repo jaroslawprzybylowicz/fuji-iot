@@ -16,7 +16,6 @@
 #define FUJI_AC_CONTROLLER_H_
 
 #include <atomic>
-#include <memory>
 #include <thread>
 
 #include "absl/status/status.h"
@@ -34,7 +33,12 @@ namespace fuji_iot {
 // communication. Class is thread-safe.
 class FujiAcController {
  public:
+  // Constructs FujiAcController and starts the underlying protocol thread.
+  explicit FujiAcController(FujiAcSerialInterface *serial);
   ~FujiAcController();
+  FujiAcController(const FujiAcController &) = delete;
+  FujiAcController &operator=(const FujiAcController &) = delete;
+
   // Call to change AC unit parameters. This method will block until values are
   // changed.
   absl::Status Update(const proto::ACUnitState &new_state);
@@ -42,10 +46,6 @@ class FujiAcController {
   // return immediately, unless there was no state obtained from the controller
   // yet.
   const proto::ACUnitState GetStatus();
-  // Will construct FujiAcController and start underlying thread for protocol
-  // handling.
-  static std::unique_ptr<FujiAcController> MakeFujiAcController(
-      FujiAcSerialInterface *serial);
   // Should be called prior to destruction to stop underlying thread.
   void Shutdown();
 
@@ -53,20 +53,16 @@ class FujiAcController {
   void DoLoop();
 
   absl::Mutex mu_;
-  FujiAcController(std::unique_ptr<FujiAcProtocolHandler> handler,
-                   FujiAcSerialInterface *serial, FujiAcState *state);
-  std::unique_ptr<FujiAcProtocolHandler> client_;
-  std::unique_ptr<std::thread> loop_thread_;
-
+  FujiAcProtocolHandler handler_;
   FujiAcSerialInterface *serial_;
-  FujiAcState *state_;
-
   FujiControllerFrame last_frame_;
 
   // looping vars
-  std::atomic<bool> shutdown_;
+  std::atomic<bool> shutdown_{false};
   // indicates whether controller reached a stable state.
-  bool ready_;
+  bool ready_ = false;
+  // Declared last so all other members are initialized before DoLoop starts.
+  std::thread loop_thread_;
 };
 
 }  // namespace fuji_iot
